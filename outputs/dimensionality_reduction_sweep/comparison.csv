@@ -1,0 +1,9 @@
+method,features,compression_ratio,validation_pixel_rmse,training_seconds,explained_variance_pct,best_epoch,seed
+PCA,10,1030.4,24.39401,0.589,64.488,,
+Convolutional autoencoder,10,1030.4,18.77254,18.775,,60,42
+PCA,20,515.2,20.12689,0.589,76.923,,
+Convolutional autoencoder,20,515.2,16.31108,17.862,,60,42
+PCA,50,206.08,15.5358,0.589,88.65,,
+Convolutional autoencoder,50,206.08,14.44635,18.036,,59,42
+PCA,100,103.04,12.86157,0.589,94.582,,
+Convolutional autoencoder,100,103.04,13.56365,19.06,,60,42
