@@ -1,0 +1,36 @@
+{
+  "dimensions": [
+    10,
+    20,
+    50,
+    100
+  ],
+  "epochs": 60,
+  "patience": 8,
+  "batch_size": 32,
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "channels": [
+    8,
+    16,
+    24
+  ],
+  "seed": 42,
+  "threads": 4,
+  "image_shape": [
+    112,
+    92
+  ],
+  "training_images": 395,
+  "validation_images": 85,
+  "optimizer": "AdamW",
+  "loss": "MSE on standardized pixels",
+  "scaler": "outputs/data_preparation/scaler.joblib",
+  "pca_fit_seconds_shared_across_dimensions": true,
+  "versions": {
+    "numpy": "2.4.4",
+    "scikit_learn": "1.7.0",
+    "torch": "2.11.0+cpu",
+    "matplotlib": "3.10.8"
+  }
+}
