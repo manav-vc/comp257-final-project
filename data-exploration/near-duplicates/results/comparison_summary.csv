@@ -1,5 +1,0 @@
-comparison,pairs_compared,minimum_pixel_rmse,exact_matches
-Training / Training,77815,6.703652418297179,0
-Training / Validation,33575,7.960128465441711,0
-Training / Test,33575,6.735016150432295,0
-Validation / Test,7225,7.824607078421064,0

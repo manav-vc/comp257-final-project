@@ -106,3 +106,22 @@ and apply `outputs/data_preparation/scaler.joblib`. For PCA, use
 in evaluation mode. Use the full feature vector, not the plotted projection.
 See [Clustering](clustering.md) for the comparison on the exported 50-feature
 representations.
+
+## Tuning TODO: compare image normalization
+
+Keep the current `StandardScaler` pipeline as the baseline. Compare
+normalization as part of **original pixels → normalization → PCA → classifier**.
+Refit PCA for each normalization method; do not reuse the saved PCA or the
+already-standardized inputs for this comparison.
+
+1. Reuse the existing train, validation, and test indices to recover the
+   original pixels. Compare `StandardScaler` (fit on training images only),
+   per-image standardization (subtract each image's mean and divide by its
+   standard deviation, guarding against zero variance), and division by
+   `255.0`. The [brightness and contrast EDA](data-exploration/README.md#brightness-and-contrast)
+   explains why per-image standardization is worth testing.
+2. Fit PCA and the classifier on the training split for each option.
+   Keep the classifier and candidate component counts (e.g., 10, 20, 50, 100)
+   the same across options.
+3. Choose normalization and component count using validation macro-F1.
+   Use the test set only after those choices are fixed.
