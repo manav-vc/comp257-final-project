@@ -1,0 +1,22 @@
+{
+  "seed": 42,
+  "threads": 4,
+  "reduced_dimension": 50,
+  "cluster_counts": [
+    30,
+    35,
+    40
+  ],
+  "train_size": 395,
+  "validation_size": 85,
+  "distance": "euclidean",
+  "kmeans_init": "k-means++",
+  "kmeans_n_init": 20,
+  "hierarchical_linkages": [
+    "ward",
+    "average"
+  ],
+  "hierarchical_validation_assignment": "nearest training cluster centroid",
+  "selection": "validation silhouette, then fewer clusters on a tied score",
+  "test_split_used": false
+}
