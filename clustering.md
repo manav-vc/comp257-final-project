@@ -2,20 +2,6 @@
 
 Group the face photos without labels, then check how well the groups match the 20 people.
 
-## Run
-
-```bash
-python clustering.py
-```
-
-## Setup
-
-- **Data:** 395 training photos to fit, 85 validation photos to score. Test set not used.
-- **Inputs:** scaled pixels (10,304), PCA (50), autoencoder (50).
-- **Methods:** K-means (k-means++, 20 restarts, seed 42) and hierarchical (Ward, average).
-- **Choosing k:** tried 10, 15, 20, 25, 30 and kept the best validation silhouette.
-- **Scoring:** purity, ARI, NMI, using labels only after clustering.
-
 ## Results
 
 | Input | Method | k | Silhouette | Purity | ARI |
@@ -48,6 +34,3 @@ Higher k only split people into more groups, so **k = 30 is the peak**.
 - Only 85 validation photos, so small gaps are uncertain.
 - No DBSCAN, no outlier handling, no test-set score.
 
-## Outputs
-
-`outputs/clustering/` holds the tuning table, chosen models, cluster assignments and plots. The k = 35/40 run is in `outputs/clustering_k35/`.
