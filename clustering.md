@@ -26,7 +26,8 @@ Group the face photos without labels, then check how well the groups match the 2
 | PCA | **0.385** | 0.380 | 0.370 |
 | Autoencoder | **0.341** | 0.335 | 0.322 |
 
-Higher k only split people into more groups, so **k = 30 is the peak**.
+Of the tested counts, **k = 30** had the highest validation ARI and silhouette
+for each of the three input representations.
 
 ## Limits
 
