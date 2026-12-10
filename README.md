@@ -62,7 +62,7 @@ the checkpoint selected on validation data by the preceding training command.
 
 ## Prepare the final upload
 
-Extract the ZIP and complete the individual contributions section in
-[`PROJECT_REPORT.docx`](PROJECT_REPORT.docx). Export the edited report as
-`PROJECT_REPORT.pdf` in the same folder. Keep the `Group4_comp257Project` folder
-name when creating the final archive.
+Keep the `Group4_comp257Project` folder name when creating the final archive.
+Include the [PDF report](PROJECT_REPORT.pdf), Python scripts, dataset, saved
+models, and supporting files. Each team member submits their own contribution
+summary and teammate ratings through the Peer Evaluation Assignment dropbox.
