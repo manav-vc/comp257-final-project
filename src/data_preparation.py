@@ -1,14 +1,15 @@
 """Prepare, explore, and split the UMIST face dataset.
 
-Run: python data_preparation.py
+Run: python src/data_preparation.py
 Packages: numpy, pandas, scipy, scikit-learn, matplotlib, joblib
 """
 
 # Setup
 
-from pathlib import Path
-
 import joblib
+import matplotlib
+
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -17,8 +18,10 @@ from sklearn.model_selection import train_test_split
 from sklearn.preprocessing import StandardScaler
 
 
-project_dir = Path(__file__).resolve().parent
-output_dir = project_dir / "outputs" / "data_preparation"
+from project_paths import DATASET_PATH, PREPARATION_DIR
+
+
+output_dir = PREPARATION_DIR
 output_dir.mkdir(parents=True, exist_ok=True)
 
 
@@ -26,7 +29,7 @@ output_dir.mkdir(parents=True, exist_ok=True)
 # ============================================================================
 
 # 1.1 Load the dataset.
-mat = loadmat(project_dir / "umist_cropped.mat")
+mat = loadmat(DATASET_PATH)
 faces = mat["facedat"][0]
 print("Dataset variables:", [name for name in mat if not name.startswith("__")])
 print("facedat shape:", mat["facedat"].shape)

@@ -21,8 +21,9 @@ from sklearn.metrics import (adjusted_rand_score, normalized_mutual_info_score,
 from threadpoolctl import threadpool_limits
 
 
-PROJECT_DIR = Path(__file__).resolve().parent
-OUTPUTS = PROJECT_DIR / "outputs"
+from project_paths import OUTPUTS_DIR, PREPARATION_DIR, REDUCTION_DIR
+
+
 SUBSETS = ("train", "val")
 REPRESENTATIONS = ("Standardized pixels", "PCA", "Autoencoder")
 METHODS = ("K-means", "Hierarchical")
@@ -30,7 +31,7 @@ LINKAGES = ("ward", "average")
 
 
 def load_inputs(features_dir, dimension):
-    with np.load(OUTPUTS / "data_preparation" / "data_splits.npz") as splits:
+    with np.load(PREPARATION_DIR / "data_splits.npz") as splits:
         raw = tuple(splits[f"X_{subset}"] for subset in SUBSETS)
         labels = tuple(splits[f"y_{subset}"] for subset in SUBSETS)
         ids = tuple(splits[f"{subset}_indices"] for subset in SUBSETS)
@@ -252,8 +253,8 @@ def main():
     parser.add_argument("--counts", type=int, nargs="+", default=[10, 15, 20, 25, 30])
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--threads", type=int, default=4)
-    parser.add_argument("--features-dir", type=Path, default=OUTPUTS / "dimensionality_reduction_sweep")
-    parser.add_argument("--output-dir", type=Path, default=OUTPUTS / "clustering")
+    parser.add_argument("--features-dir", type=Path, default=REDUCTION_DIR)
+    parser.add_argument("--output-dir", type=Path, default=OUTPUTS_DIR / "clustering" / "initial")
     args = parser.parse_args()
     counts = sorted(set(args.counts))
     if min(counts) < 2 or args.dimension < 2 or args.threads < 1:

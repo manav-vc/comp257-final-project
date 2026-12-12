@@ -17,8 +17,9 @@ from scipy.io import loadmat
 from scipy.spatial.distance import cdist, pdist, squareform
 
 
-EDA_DIR = Path(__file__).resolve().parent
-PROJECT_DIR = EDA_DIR.parent
+from project_paths import DATASET_PATH, OUTPUTS_DIR, PREPARATION_DIR
+
+
 SPLIT_KEYS = {
     "Training": "train_indices",
     "Validation": "val_indices",
@@ -28,7 +29,7 @@ SPLIT_KEYS = {
 
 def load_data():
     """Load raw images in source order and recover the saved split indices."""
-    person_stacks = loadmat(PROJECT_DIR / "umist_cropped.mat")["facedat"][0]
+    person_stacks = loadmat(DATASET_PATH)["facedat"][0]
     # MATLAB stores each person as (height, width, image). Put images first,
     # then concatenate in the same person order used by data_preparation.py.
     images_by_person = [np.moveaxis(stack, 2, 0) for stack in person_stacks]
@@ -37,7 +38,7 @@ def load_data():
     person_labels = np.repeat(np.arange(1, len(person_stacks) + 1), image_counts)
     image_numbers = np.concatenate([np.arange(1, count + 1) for count in image_counts])
 
-    splits_path = PROJECT_DIR / "outputs" / "data_preparation" / "data_splits.npz"
+    splits_path = PREPARATION_DIR / "data_splits.npz"
     with np.load(splits_path) as saved_splits:
         split_indices = {name: saved_splits[key] for name, key in SPLIT_KEYS.items()}
         if not np.array_equal(person_labels[split_indices["Training"]], saved_splits["y_train"]):
@@ -319,17 +320,17 @@ def analyze_pixel_variability(images, labels, output_dir):
 
 
 def main():
-    """Load once and run the analyses in the same order as the README."""
+    """Load the saved splits and run the exploratory analyses."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--output-dir", type=Path, default=EDA_DIR / "results",
-        help="where to save the figures and data files (default: data-exploration/results)",
+        "--output-dir", type=Path, default=OUTPUTS_DIR / "data_exploration",
+        help="where to save the figures and data files",
     )
     output_dir = parser.parse_args().output_dir
     try:
         images, labels, image_numbers, split_indices = load_data()
     except FileNotFoundError as error:
-        parser.exit(1, f"{error}\nEnsure umist_cropped.mat exists and run python data_preparation.py first.\n")
+        parser.exit(1, f"{error}\nCheck data/umist_cropped.mat and run python src/data_preparation.py first.\n")
     output_dir.mkdir(parents=True, exist_ok=True)
     train_indices = split_indices["Training"]
     train_images = images[train_indices]

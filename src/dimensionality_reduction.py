@@ -21,8 +21,9 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 
-PROJECT_DIR = Path(__file__).resolve().parent
-PREPARATION_DIR = PROJECT_DIR / "outputs" / "data_preparation"
+from project_paths import PREPARATION_DIR, REDUCTION_DIR
+
+
 IMAGE_SHAPE = (112, 92)
 PIXELS = IMAGE_SHAPE[0] * IMAGE_SHAPE[1]
 
@@ -215,7 +216,7 @@ def run(args):
         splits = load_fit_splits(PREPARATION_DIR / "data_splits.npz")
         scaler = joblib.load(PREPARATION_DIR / "scaler.joblib")
     except FileNotFoundError as exc:
-        raise SystemExit("Run python data_preparation.py first to produce the saved splits and scaler.") from exc
+        raise SystemExit("Run python src/data_preparation.py first to produce the saved splits and scaler.") from exc
     X_train, X_val = splits["X_train"], splits["X_val"]
     y_train, y_val = splits["y_train"], splits["y_val"]
     train_ids, val_ids = splits["train_indices"], splits["val_indices"]
@@ -311,8 +312,7 @@ def parse_args():
     parser.add_argument("--channels", type=int, nargs=3, default=[8, 16, 24])
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--threads", type=int, default=4)
-    parser.add_argument("--output-dir", type=Path,
-                        default=PROJECT_DIR / "outputs" / "dimensionality_reduction_sweep")
+    parser.add_argument("--output-dir", type=Path, default=REDUCTION_DIR)
     args = parser.parse_args()
     if min(args.dimensions) < 2:
         parser.error("each dimension must be at least 2 for the projection plots")

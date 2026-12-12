@@ -1,68 +1,43 @@
 # COMP 257 UMIST Project
 
-Group 4 compared two ways to reduce the size of face images, tested K-means
-and hierarchical clustering, and trained a neural network to recognize the 20
+Group 4 compared PCA and a convolutional autoencoder, tested K-means and
+hierarchical clustering, and trained a neural network to recognize the 20
 people in UMIST. The selected classifier correctly labeled 83 of 85 test
 images (97.6% accuracy and 97.2% macro F1).
 
-Start with the [project report](PROJECT_REPORT.pdf) or the [group demo guide](DEMO.md).
+[Final report](report/PROJECT_REPORT.pdf) · [Group demonstration](docs/DEMO.md)
 
-## Set up the environment
+## Run the full project
 
-Open PowerShell in the folder containing `umist_cropped.mat`. The results were
-generated with Python 3.13.2 and the CPU build of PyTorch 2.11.0.
+Extract the ZIP and open a terminal in `Group4_comp257Project`. Run with
+Python 3.13.
 
-```powershell
-py -3.13 -m venv .venv
-$python = ".\.venv\Scripts\python.exe"
-& $python -m pip install -r requirements.txt
-& $python -m pip install --index-url https://download.pytorch.org/whl/cpu "torch==2.11.0+cpu"
+```sh
+python run_project.py
 ```
 
-## Evaluate the saved classifier
+The runner installs the pinned packages in `.venv` if needed. That first
+setup requires internet access. It then prepares the splits, runs EDA, fits
+PCA and the autoencoders, performs both clustering sweeps, trains the
+classifier, and evaluates it on the test split.
 
-Copy the checkpoint and its validation CSVs to a scratch folder and run the test
-evaluation there. This is the quickest way to reproduce the predictions.
+Each run prints its results folder under `runs/`. Open `classifier/metrics.csv`
+inside that folder for the validation and test scores.
 
-```powershell
-$demoOutput = Join-Path ([System.IO.Path]::GetTempPath()) ("umist-evaluation-" + [guid]::NewGuid())
-Copy-Item -LiteralPath outputs/classifier -Destination $demoOutput -Recurse
-& $python classifier.py --evaluate-test --output-dir $demoOutput
-$demoOutput
-```
+## Project files
 
-The command loads the original test images using the saved split indices,
-applies the training-fitted scaler and PCA, and runs the saved classifier. The
-scratch folder contains the accuracy and macro scores in `metrics.csv`, plus
-per-person metrics, predictions, a confusion matrix, and labeled examples.
-
-## Rebuild from the dataset
-
-Run these commands in a separate extracted copy to preserve the supplied
-results. Use the same environment setup in that copy. The last command uses
-the checkpoint selected on validation data by the preceding training command.
-
-```powershell
-& $python data_preparation.py
-& $python data-exploration/run_eda.py
-& $python dimensionality_reduction.py
-& $python clustering.py
-& $python clustering.py --counts 30 35 40 --output-dir outputs/clustering_k35
-& $python classifier.py
-& $python classifier.py --evaluate-test
-```
-
-| Stage | Where to look |
+| Path | Contents |
 | --- | --- |
-| Preparation | [Saved splits, scaler, and class counts](outputs/data_preparation/) |
-| Exploration | [Training image analysis and split audit](data-exploration/README.md) |
-| Reduction | [PCA and autoencoder results](dimensionality_reduction.md) and [saved models and figures](outputs/dimensionality_reduction_sweep/) |
-| Clustering | [Method comparison](clustering.md), [initial sweep](outputs/clustering/), and [30/35/40 follow-up](outputs/clustering_k35/) |
-| Classification | [Checkpoint, label mapping, learning curves, and test results](outputs/classifier/) |
+| [`src/`](src/) | Python scripts for all five stages |
+| [`data/`](data/) | Original `umist_cropped.mat` dataset |
+| [`outputs/`](outputs/) | Saved models, figures, and results used in the report |
+| [`report/`](report/) | Final report in PDF and Word formats |
+| [`docs/`](docs/) | Demo and analysis notes |
 
-## Prepare the final upload
-
-Keep the `Group4_comp257Project` folder name when creating the final archive.
-Include the [PDF report](PROJECT_REPORT.pdf), Python scripts, dataset, saved
-models, and supporting files. Each team member submits their own contribution
-summary and teammate ratings through the Peer Evaluation Assignment dropbox.
+| Stage | Submitted results |
+| --- | --- |
+| Preparation | [Splits, scaler, and distribution plots](outputs/data_preparation/) |
+| EDA | [Analysis](docs/data_exploration.md) and [figures and tables](outputs/data_exploration/) |
+| Dimensionality reduction | [Method comparison](docs/dimensionality_reduction.md) and [models and figures](outputs/dimensionality_reduction/) |
+| Clustering | [Method comparison](docs/clustering.md), [initial sweep](outputs/clustering/initial/), and [30/35/40 follow-up](outputs/clustering/follow_up/) |
+| Classification | [Checkpoint, learning curves, and test predictions](outputs/classifier/) |

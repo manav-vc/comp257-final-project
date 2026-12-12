@@ -22,14 +22,13 @@ from threadpoolctl import threadpool_limits
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
-from dimensionality_reduction import (
-    IMAGE_SHAPE, PREPARATION_DIR, PROJECT_DIR, load_fit_splits, write_csv,
-)
+from dimensionality_reduction import IMAGE_SHAPE, load_fit_splits, write_csv
+from project_paths import DATASET_PATH, OUTPUTS_DIR, PREPARATION_DIR, REDUCTION_DIR
 
 
-OUTPUT_DIR = PROJECT_DIR / "outputs" / "classifier"
+OUTPUT_DIR = OUTPUTS_DIR / "classifier"
 SPLITS_PATH = PREPARATION_DIR / "data_splits.npz"
-PCA_PATH = PROJECT_DIR / "outputs" / "dimensionality_reduction_sweep" / "pca.joblib"
+PCA_PATH = REDUCTION_DIR / "pca.joblib"
 PEOPLE = np.arange(1, 21)
 SEED = 42
 MAX_EPOCHS = 60
@@ -207,7 +206,7 @@ def evaluate_test(output):
     if not np.array_equal(people, PEOPLE):
         raise ValueError("The saved classifier has an unexpected label mapping.")
     with np.load(SPLITS_PATH) as splits:
-        raw_cells = loadmat(PROJECT_DIR / "umist_cropped.mat")["facedat"][0]
+        raw_cells = loadmat(DATASET_PATH)["facedat"][0]
         raw_images = np.concatenate([np.moveaxis(cell, -1, 0) for cell in raw_cells])
         raw_labels = np.repeat(people, [cell.shape[2] for cell in raw_cells])
         test_ids, truth = splits["test_indices"], splits["y_test"]
