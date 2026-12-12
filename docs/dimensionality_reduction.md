@@ -11,22 +11,22 @@ From the project directory, with Python 3.13, NumPy, SciPy, scikit-learn,
 Matplotlib, Joblib, and PyTorch installed:
 
 ```bash
-python dimensionality_reduction.py
+python src/dimensionality_reduction.py
 ```
 
-Run `python data_preparation.py` first if the saved splits and scaler are
+Run `python src/data_preparation.py` first if the saved splits and scaler are
 missing. The default run compares 10, 20, 50, and 100 features per method.
 To run only the 50-feature comparison without overwriting the sweep:
 
 ```bash
-python dimensionality_reduction.py --dimensions 50 --output-dir outputs/dimensionality_reduction_50
+python src/dimensionality_reduction.py --dimensions 50 --output-dir runs/dimensionality_reduction_50
 ```
 
 Use `--channels` or `--weight-decay` to try different autoencoder sizes or
 regularization, changing one setting at a time. For example:
 
 ```bash
-python dimensionality_reduction.py --dimensions 50 --channels 4 8 16 --output-dir outputs/dimensionality_reduction_smaller
+python src/dimensionality_reduction.py --dimensions 50 --channels 4 8 16 --output-dir runs/dimensionality_reduction_smaller
 ```
 
 ## Method
@@ -80,13 +80,13 @@ for clustering, and keep 100-feature PCA as the reconstruction benchmark.
 The final downstream width should be based on downstream validation results,
 not pixel RMSE alone.
 
-The [sweep comparison](outputs/dimensionality_reduction_sweep/comparison.csv)
+The [sweep comparison](../outputs/dimensionality_reduction/comparison.csv)
 contains the exact numbers. Reloading the PCA and all four encoders reproduced
 their exported features with matching source IDs and person labels.
 
 ## Outputs
 
-The default output directory is `outputs/dimensionality_reduction_sweep/`.
+The default output directory is `outputs/dimensionality_reduction/`.
 
 | Output | Purpose |
 | --- | --- |
@@ -118,7 +118,7 @@ already-standardized inputs for this comparison.
    original pixels. Compare `StandardScaler` (fit on training images only),
    per-image standardization (subtract each image's mean and divide by its
    standard deviation, guarding against zero variance), and division by
-   `255.0`. The [brightness and contrast EDA](data-exploration/README.md#brightness-and-contrast)
+   `255.0`. The [brightness and contrast EDA](data_exploration.md#brightness-and-contrast)
    explains why per-image standardization is worth testing.
 2. Fit PCA and the classifier on the training split for each option.
    Keep the classifier and candidate component counts (e.g., 10, 20, 50, 100)
