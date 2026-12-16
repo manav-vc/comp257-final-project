@@ -20,7 +20,7 @@ from sklearn.metrics import (
 )
 from threadpoolctl import threadpool_limits
 from torch import nn
-from torch.utils.data import DataLoader, TensorDataset
+from torch.utils.data import DataLoader
 
 from dimensionality_reduction import IMAGE_SHAPE, load_fit_splits, write_csv
 from project_paths import DATASET_PATH, OUTPUTS_DIR, PREPARATION_DIR, REDUCTION_DIR
@@ -58,7 +58,7 @@ def fit_trial(settings, train_scores, val_scores, train_targets, val_targets):
     optimizer = torch.optim.AdamW(model.parameters(), lr=settings["learning_rate"],
                                   weight_decay=0.0001)
     loss_fn = nn.CrossEntropyLoss()
-    batches = DataLoader(TensorDataset(train, train_targets), batch_size=settings["batch_size"],
+    batches = DataLoader(range(len(train)), batch_size=settings["batch_size"],
                          shuffle=True, generator=torch.Generator().manual_seed(SEED))
     history = []
     best_rank = (-1.0, float("-inf"), 0)
@@ -66,7 +66,8 @@ def fit_trial(settings, train_scores, val_scores, train_targets, val_targets):
 
     for epoch in range(1, MAX_EPOCHS + 1):
         model.train()
-        for scores, targets in batches:
+        for indices in batches:
+            scores, targets = train[indices], train_targets[indices]
             optimizer.zero_grad()
             loss = loss_fn(model(scores), targets)
             loss.backward()
@@ -196,8 +197,7 @@ def train_classifier(output):
     # A new model invalidates artifacts from an earlier test evaluation in this folder.
     for name in ("test_predictions.csv", "test_confusion_matrix.png", "test_examples.png"):
         (output / name).unlink(missing_ok=True)
-    print(f"Selected trial {winner['trial']}. Run with --evaluate-test for the final score.",
-          flush=True)
+    print(f"Selected trial {winner['trial']}.", flush=True)
 
 
 def evaluate_test(output):
@@ -261,13 +261,18 @@ def evaluate_test(output):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--evaluate-test", action="store_true",
-                        help="Evaluate the saved classifier on the reserved test split.")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--evaluate-test", action="store_true",
+                      help="evaluate the saved classifier on the reserved test split")
+    mode.add_argument("--train-and-evaluate", action="store_true",
+                      help="train and select the classifier, then evaluate it on the reserved test split")
     parser.add_argument("--output-dir", type=Path, default=OUTPUT_DIR)
     args = parser.parse_args()
     torch.set_num_threads(4)
     with threadpool_limits(limits=4):
-        if args.evaluate_test:
+        if not args.evaluate_test:
+            train_classifier(args.output_dir)
+        if args.evaluate_test or args.train_and_evaluate:
             evaluate_test(args.output_dir)
         else:
-            train_classifier(args.output_dir)
+            print("Run with --evaluate-test for the final score.", flush=True)

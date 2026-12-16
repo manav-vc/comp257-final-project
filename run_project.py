@@ -1,11 +1,14 @@
 """Run every stage of the COMP 257 UMIST project."""
 
+import argparse
 import json
 import os
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from time import perf_counter
 
 from src.project_paths import DATASET_PATH, PROJECT_DIR
 
@@ -51,6 +54,11 @@ def project_python():
 
 
 def main():
+    started_at = perf_counter()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu",
+                        help="device for autoencoder training (default: cpu)")
+    args = parser.parse_args()
     if not DATASET_PATH.is_file():
         raise SystemExit(f"Missing dataset: {DATASET_PATH}. Extract the entire submission ZIP and retry.")
 
@@ -63,22 +71,21 @@ def main():
     runs.mkdir(exist_ok=True)
     output = Path(tempfile.mkdtemp(prefix="run-", dir=runs))
     print(f"Results will be written to {output}", flush=True)
-    stages = [
-        ("Prepare and split the data", "data_preparation.py", []),
-        ("Explore the data and audit the splits", "data_exploration.py", []),
-        ("Fit PCA and train the autoencoders", "dimensionality_reduction.py", []),
-        ("Run the initial clustering comparison", "clustering.py", []),
+    phases = (
+        (("Prepare and split the data", "data_preparation.py", []),),
         (
-            "Run the 30, 35, and 40 cluster follow-up",
-            "clustering.py",
-            ["--counts", "30", "35", "40", "--output-dir", output / "clustering" / "follow_up"],
+            ("Explore the data and audit the splits", "data_exploration.py", []),
+            ("Fit PCA and train the autoencoders", "dimensionality_reduction.py", ["--device", args.device]),
         ),
-        ("Train and select the classifier", "classifier.py", []),
-        ("Evaluate the classifier on the test split", "classifier.py", ["--evaluate-test"]),
-    ]
+        (
+            ("Run both clustering comparisons", "clustering.py",
+             ["--follow-up-output-dir", output / "clustering" / "follow_up"]),
+            ("Train, select, and evaluate the classifier", "classifier.py", ["--train-and-evaluate"]),
+        ),
+    )
     env = {**os.environ, "UMIST_OUTPUT_DIR": str(output)}
-    for number, (label, script, arguments) in enumerate(stages, start=1):
-        print(f"\n[{number}/{len(stages)}] {label}", flush=True)
+
+    def run_stage(label, script, arguments):
         try:
             subprocess.run(
                 [python, "-u", PROJECT_DIR / "src" / script, *arguments],
@@ -89,8 +96,23 @@ def main():
         except subprocess.CalledProcessError as error:
             raise SystemExit(f"Stage failed: {label} (exit {error.returncode}). Partial results: {output}")
 
+    worker_count = 2 if (os.process_cpu_count() or 1) >= 8 else 1
+    total = sum(map(len, phases))
+    number = 0
+    with ThreadPoolExecutor(max_workers=worker_count) as pool:
+        for phase in phases:
+            jobs = []
+            for label, script, arguments in phase:
+                number += 1
+                print(f"\n[{number}/{total}] {label}", flush=True)
+                jobs.append(pool.submit(run_stage, label, script, arguments))
+            for job in jobs:
+                job.result()
+
+    elapsed = perf_counter() - started_at
     print(f"\nProject complete. Results: {output}")
     print(f"Final metrics: {output / 'classifier' / 'metrics.csv'}")
+    print(f"Total runtime: {elapsed:.2f} seconds")
 
 
 if __name__ == "__main__":

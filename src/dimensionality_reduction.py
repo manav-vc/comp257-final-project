@@ -78,13 +78,13 @@ def fit_autoencoder(train, val, dimension, args):
     torch.manual_seed(args.seed)
     encoder = make_encoder(dimension, args.channels)
     decoder = make_decoder(dimension, args.channels)
-    model = nn.Sequential(encoder, decoder)
+    model = nn.Sequential(encoder, decoder).to(device=train.device, memory_format=torch.channels_last)
     loss_fn = nn.MSELoss()
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=args.learning_rate, weight_decay=args.weight_decay,
     )
     batches = DataLoader(
-        train, batch_size=args.batch_size, shuffle=True,
+        range(len(train)), batch_size=args.batch_size, shuffle=True,
         generator=torch.Generator().manual_seed(args.seed),
     )
     best_loss = float("inf")
@@ -95,7 +95,8 @@ def fit_autoencoder(train, val, dimension, args):
     for epoch in range(1, args.epochs + 1):
         model.train()
         total = 0.0
-        for batch in batches:
+        for indices in batches:
+            batch = train[indices]
             optimizer.zero_grad()
             loss = loss_fn(model(batch), batch)
             loss.backward()
@@ -212,6 +213,12 @@ def comparison_row(method, dimension, expected, reconstructed, fit_seconds,
 
 
 def run(args):
+    device = torch.device(args.device)
+    if device.type == "cuda":
+        if not torch.cuda.is_available():
+            raise SystemExit("CUDA is unavailable. Use a CUDA-enabled PyTorch environment or run with --device cpu.")
+        torch.backends.cudnn.deterministic = True
+        print(f"Autoencoder device: {torch.cuda.get_device_name(device)}", flush=True)
     try:
         splits = load_fit_splits(PREPARATION_DIR / "data_splits.npz")
         scaler = joblib.load(PREPARATION_DIR / "scaler.joblib")
@@ -226,7 +233,7 @@ def run(args):
     output = args.output_dir
     output.mkdir(parents=True, exist_ok=True)
     torch.set_num_threads(args.threads)
-    train, val = image_tensor(X_train), image_tensor(X_val)
+    train, val = (image_tensor(pixels).to(device) for pixels in (X_train, X_val))
     original_val = scaler.inverse_transform(X_val)
 
     # One deterministic fit provides the first k components for every candidate k.
@@ -249,10 +256,10 @@ def run(args):
         print(f"Training autoencoder with {dimension} features...", flush=True)
         encoder, decoder, history, best_epoch, ae_seconds = fit_autoencoder(train, val, dimension, args)
         with torch.inference_mode():
-            latent_train = encoder(train).numpy()
+            latent_train = encoder(train).cpu().numpy()
             encoded_val = encoder(val)
-            latent_val = encoded_val.numpy()
-            ae_reconstruction = decoder(encoded_val).reshape(-1, PIXELS).numpy()
+            latent_val = encoded_val.cpu().numpy()
+            ae_reconstruction = decoder(encoded_val).reshape(-1, PIXELS).cpu().numpy()
         ae_pixels = scaler.inverse_transform(ae_reconstruction)
         rows.append(comparison_row(
             "Convolutional autoencoder", dimension, original_val, ae_pixels, ae_seconds,
@@ -262,8 +269,8 @@ def run(args):
             "dimension": dimension,
             "channels": list(args.channels),
             "image_shape": list(IMAGE_SHAPE),
-            "encoder_state_dict": encoder.state_dict(),
-            "decoder_state_dict": decoder.state_dict(),
+            "encoder_state_dict": encoder.cpu().state_dict(),
+            "decoder_state_dict": decoder.cpu().state_dict(),
         }, output / f"autoencoder_{suffix}.pt")
         np.savez_compressed(
             output / f"features_{suffix}.npz",
@@ -312,6 +319,8 @@ def parse_args():
     parser.add_argument("--channels", type=int, nargs=3, default=[8, 16, 24])
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--threads", type=int, default=4)
+    parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu",
+                        help="device for autoencoder training (default: cpu)")
     parser.add_argument("--output-dir", type=Path, default=REDUCTION_DIR)
     args = parser.parse_args()
     if min(args.dimensions) < 2:

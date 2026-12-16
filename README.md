@@ -21,8 +21,27 @@ setup requires internet access. It then prepares the splits, runs EDA, fits
 PCA and the autoencoders, performs both clustering sweeps, trains the
 classifier, and evaluates it on the test split.
 
-Each run prints its results folder under `runs/`. Open `classifier/metrics.csv`
-inside that folder for the validation and test scores.
+When the project completes, the runner prints the total wall-clock time in
+seconds, including dependency setup if needed, and the results folder under
+`runs/`. Open `classifier/metrics.csv` inside that folder for the validation
+and test scores.
+
+### NVIDIA GPU acceleration
+
+The autoencoders can train on an NVIDIA GPU on Linux with a compatible driver
+and CUDA-enabled PyTorch. The rest of the project runs on the CPU. From the
+project folder, set up a separate environment once:
+
+```sh
+cuda_env="${XDG_CACHE_HOME:-$HOME/.cache}/comp257-cuda-2.11"
+uv venv --python 3.13 "$cuda_env"
+uv pip install --python "$cuda_env/bin/python" -r requirements.txt \
+  --index https://download.pytorch.org/whl/cu128 'torch==2.11.0+cu128'
+```
+
+Then run with `"$cuda_env/bin/python" run_project.py --device cuda`. The default
+without `--device cuda` is CPU training. Autoencoder results can differ slightly
+between devices even with the same seed.
 
 ## Project files
 

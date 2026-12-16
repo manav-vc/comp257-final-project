@@ -14,6 +14,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import BoundaryNorm, ListedColormap
 from scipy.cluster.hierarchy import cut_tree, dendrogram, linkage
+from scipy.linalg import qr
 from scipy.spatial.distance import pdist
 from sklearn.cluster import KMeans
 from sklearn.metrics import (adjusted_rand_score, normalized_mutual_info_score,
@@ -79,11 +80,34 @@ def tune_representation(name, train, val, counts, seed):
             "train_groups": train_groups, "val_groups": val_groups, "artifact": artifact,
         })
 
+    kmeans_train = train
+    projection_seconds = 0.0
+    kmeans_tol = 1e-4
+    projected = train.shape[1] > 2 * len(train)
+    if projected:
+        # Thin QR preserves every training distance, without truncating any PCs.
+        start = perf_counter()
+        centered = train.T.astype(np.float64, order="F")
+        mean = centered.mean(axis=1)
+        centered -= mean[:, None]
+        basis, coordinates = qr(centered, mode="economic", overwrite_a=True)
+        kmeans_train = np.ascontiguousarray(coordinates.T)
+        projection_seconds = perf_counter() - start
+    # sklearn scales tol by the mean feature variance, not the total variance.
+    fit_tol = kmeans_tol * kmeans_train.shape[1] / train.shape[1] if projected else kmeans_tol
+
     for k in counts:
         start = perf_counter()
-        model = KMeans(n_clusters=k, init="k-means++", n_init=20, random_state=seed)
-        train_groups = model.fit_predict(train)
-        seconds = perf_counter() - start
+        model = KMeans(n_clusters=k, init="k-means++", n_init=20, random_state=seed, tol=fit_tol)
+        train_groups = model.fit_predict(kmeans_train)
+        if projected:
+            # Keep the saved estimator usable on the original standardized pixels.
+            model.cluster_centers_ = np.ascontiguousarray(
+                model.cluster_centers_ @ basis.T + mean, dtype=train.dtype,
+            )
+            model.n_features_in_ = train.shape[1]
+            model.tol = kmeans_tol
+        seconds = perf_counter() - start + projection_seconds
         record("K-means", "", k, train_groups, model.predict(val), seconds, {"model": model})
 
     # Reuse the same training distances and one tree per linkage across cuts.
@@ -255,39 +279,46 @@ def main():
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--features-dir", type=Path, default=REDUCTION_DIR)
     parser.add_argument("--output-dir", type=Path, default=OUTPUTS_DIR / "clustering" / "initial")
+    parser.add_argument("--follow-up-output-dir", type=Path,
+                        help="also report the 30, 35, and 40 cluster sweep in this folder")
     args = parser.parse_args()
     counts = sorted(set(args.counts))
     if min(counts) < 2 or args.dimension < 2 or args.threads < 1:
         parser.error("counts and dimensions must be at least two; threads must be positive")
+    sweeps = [(args.output_dir, counts)]
+    if args.follow_up_output_dir is not None:
+        sweeps.append((args.follow_up_output_dir, [30, 35, 40]))
+    all_counts = sorted({k for _, sweep_counts in sweeps for k in sweep_counts})
     try:
         datasets, labels, ids = load_inputs(args.features_dir, args.dimension)
         pca = joblib.load(args.features_dir / "pca.joblib")
     except FileNotFoundError as error:
         raise SystemExit(f"Missing prepared data or PCA/autoencoder artifacts: {error}") from error
-    if max(counts) > len(labels[0]):
+    if max(all_counts) > len(labels[0]):
         parser.error("cluster count cannot exceed the number of training images")
-    if max(counts) > 60:
+    if max(all_counts) > 60:
         parser.error("up to 60 cluster IDs can be displayed with the categorical plot colors")
-    output = args.output_dir
-    output.mkdir(parents=True, exist_ok=True)
     candidates = []
     with threadpool_limits(limits=args.threads):
         for name, (train, val) in datasets.items():
             print(f"Tuning K-means and hierarchical on {name}: {train.shape[1]} features", flush=True)
-            candidates.extend(tune_representation(name, train, val, counts, args.seed))
-        selected = select_candidates(candidates)
+            candidates.extend(tune_representation(name, train, val, all_counts, args.seed))
         coordinates = pca.transform(datasets["Standardized pixels"][1])[:, :2]
-        report(output, selected, candidates, labels, ids, coordinates)
-    settings = {
-        "seed": args.seed, "threads": args.threads, "reduced_dimension": args.dimension,
-        "cluster_counts": counts, "train_size": len(labels[0]), "validation_size": len(labels[1]),
-        "distance": "euclidean", "kmeans_init": "k-means++", "kmeans_n_init": 20,
-        "hierarchical_linkages": LINKAGES, "hierarchical_validation_assignment": "nearest training cluster centroid",
-        "selection": "validation silhouette, then fewer clusters on a tied score",
-        "test_split_used": False,
-    }
-    (output / "settings.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
-    print(f"Results saved to {output}")
+        for output, sweep_counts in sweeps:
+            output.mkdir(parents=True, exist_ok=True)
+            runs = [run for run in candidates if run["requested_clusters"] in sweep_counts]
+            report(output, select_candidates(runs), runs, labels, ids, coordinates)
+            settings = {
+                "seed": args.seed, "threads": args.threads, "reduced_dimension": args.dimension,
+                "cluster_counts": sweep_counts, "train_size": len(labels[0]), "validation_size": len(labels[1]),
+                "distance": "euclidean", "kmeans_init": "k-means++", "kmeans_n_init": 20,
+                "hierarchical_linkages": LINKAGES,
+                "hierarchical_validation_assignment": "nearest training cluster centroid",
+                "selection": "validation silhouette, then fewer clusters on a tied score",
+                "test_split_used": False,
+            }
+            (output / "settings.json").write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
+            print(f"Results saved to {output}")
 
 
 if __name__ == "__main__":
